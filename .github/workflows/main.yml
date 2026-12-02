@@ -1,0 +1,90 @@
+import streamlit as st
+import pandas as pd
+import numpy as np
+import plotly.express as px
+import plotly.graph_objects as go
+from datetime import datetime
+import json
+
+# -------------------------
+# CONFIGURAÇÃO E ESTADO
+# -------------------------
+st.set_page_config(
+    page_title="Bacbo Analytics Pro",
+    page_icon="📊",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
+
+# Paleta de cores do Bacbo (Roleta)
+COLORS = {
+    "RED": "#E74C3C",
+    "BLACK": "#2C3E50",
+    "GREEN": "#27AE60"
+}
+
+# Estado da sessão para manter histórico
+if 'history' not in st.session_state:
+    st.session_state.history = []
+    st.session_state.results_log = []
+
+# -------------------------
+# MOTOR DE ANÁLISE E PREDIÇÃO
+# -------------------------
+def analyze_history(history_df):
+    """
+    Analisa o histórico e gera uma previsão probabilística.
+    Algoritmos utilizados:
+    1. Frequência Recente (Últimos 20, 50, 100 spins)
+    2. Análise de Sequência (Streaks)
+    3. Desvio Padrão de Cores
+    4. Padrão de Omissão (Due Color Analysis)
+    """
+    if history_df.empty:
+        return None
+
+    df = history_df.copy()
+    df['color'] = df['color'].str.upper()
+    
+    # Filtros de janela de análise
+    last_20 = df.tail(20)
+    last_50 = df.tail(50)
+    last_100 = df.tail(100)
+
+    # 1. Cálculo de Frequência
+    freq_20 = last_20['color'].value_counts(normalize=True)
+    freq_50 = last_50['color'].value_counts(normalize=True)
+    
+    # 2. Análise de Streaks (Sequências)
+    last_color = df.iloc[-1]['color']
+    streak_count = 1
+    for i in range(len(df) - 1, 0, -1):
+        if df.iloc[i]['color'] == last_color:
+            streak_count += 1
+        else:
+            break
+
+    # 3. Cálculo de Probabilidade Ponderada
+    # Pesos: Janela curta (40%), Média (30%), Longa (20%), Streak (10%)
+    probabilities = {'RED': 0, 'BLACK': 0, 'GREEN': 0}
+    
+    # Base: Probabilidade teórica da roleta (Ex: 18/37, 18/37, 1/37)
+    base_prob = {'RED': 18/37, 'BLACK': 18/37, 'GREEN': 1/37}
+    
+    for color in base_prob:
+        # Start with theoretical base
+        prob = base_prob[color]
+        
+        # Adjust based on recent frequency (Mean Reversion vs Momentum)
+        # Se a cor está sub-representada, aumenta a probabilidade (Due)
+        # Se a cor está sobre-representada, diminui (Momentum break)
+        if len(last_50) > 0:
+            current_freq = last_50['color'].value_counts(normalize=True).get(color, 0)
+            deviation = current_freq - base_prob[color]
+            prob -= (deviation * 0.5) # Penalidade por desvio
+
+        # Streak Analysis: Se há uma sequência longa da mesma cor, 
+        # estatisticamente a probabilidade de mudança aumenta levemente na cor oposta
+        if streak_count >= 3:
+            if color != last_color and color != 'GREEN':
+                prob += 0.02 *
